@@ -41,4 +41,3 @@ export async function getReport(query, radius_m) {
     return fallbackReport(query, radius_m);
   }
 }
-ShubhamKumar284/geoquery
