@@ -1,4 +1,5 @@
 export const CASE_STORAGE_KEY = "satquery.case.v1";
+export const AUTH_STORAGE_KEY = "satquery.auth.v1";
 
 export const defaultFilters = {
   statuses: ["new", "under_review", "verified"],
@@ -50,4 +51,28 @@ export function downloadCase(caseState) {
   anchor.click();
   anchor.remove();
   URL.revokeObjectURL(url);
+}
+
+export function loadAuth() {
+  if (!canUseStorage()) return null;
+  const raw = window.localStorage.getItem(AUTH_STORAGE_KEY);
+  if (!raw) return null;
+  try {
+    const parsed = JSON.parse(raw);
+    if (!parsed || typeof parsed !== "object" || !parsed.user) return null;
+    if (!parsed.offline && typeof parsed.token !== "string") return null;
+    return parsed;
+  } catch {
+    return null;
+  }
+}
+
+export function saveAuth(authState) {
+  if (!canUseStorage()) return;
+  window.localStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify(authState));
+}
+
+export function clearAuth() {
+  if (!canUseStorage()) return;
+  window.localStorage.removeItem(AUTH_STORAGE_KEY);
 }

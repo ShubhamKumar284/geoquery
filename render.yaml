@@ -10,4 +10,5 @@ services:
     envVars:
       - key: ALLOWED_ORIGINS
         value: ""
-
+      - key: AUTH_SECRET
+        generateValue: true

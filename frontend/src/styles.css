@@ -2138,3 +2138,220 @@ a:focus-visible {
     padding: 0 !important;
   }
 }
+
+/* Authentication Screen & User Session Badge */
+.auth-viewport {
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  background:
+    radial-gradient(circle at top right, rgba(56, 139, 253, 0.14), transparent 42%),
+    radial-gradient(circle at bottom left, rgba(46, 160, 67, 0.08), transparent 40%),
+    var(--canvas-default);
+}
+
+.auth-card {
+  width: 100%;
+  max-width: 430px;
+  background: var(--canvas-subtle);
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-lg);
+  padding: 28px;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  box-shadow: 0 20px 48px rgba(0, 0, 0, 0.45);
+}
+
+.auth-brand-head {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.auth-logo-badge {
+  width: 44px;
+  height: 44px;
+  border-radius: 10px;
+  background: var(--accent-primary-subtle);
+  border: 1px solid rgba(56, 139, 253, 0.35);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.auth-title {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 700;
+  color: var(--fg-default);
+}
+
+.auth-subtitle {
+  margin: 2px 0 0;
+  font-size: 12px;
+  color: var(--fg-subtle);
+}
+
+.auth-mode-tabs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  padding: 4px;
+  background: var(--canvas-inset);
+  border: 1px solid var(--border-muted);
+  border-radius: var(--radius-md);
+}
+
+.auth-mode-tab {
+  border: none;
+  background: transparent;
+  color: var(--fg-subtle);
+  font-size: 13px;
+  font-weight: 600;
+  padding: 7px 10px;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.auth-mode-tab.active {
+  background: var(--canvas-overlay);
+  color: var(--fg-default);
+  box-shadow: inset 0 0 0 1px var(--border-default);
+}
+
+.auth-error-banner {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: var(--radius-md);
+  background: var(--accent-danger-subtle);
+  border: 1px solid rgba(248, 81, 73, 0.4);
+  color: #ffb4ae;
+  font-size: 12.5px;
+  line-height: 1.4;
+}
+
+.auth-error-banner svg {
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+
+.auth-form {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.auth-input-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.auth-input-icon {
+  position: absolute;
+  left: 11px;
+  color: var(--fg-subtle);
+  pointer-events: none;
+}
+
+.auth-input {
+  padding-left: 34px !important;
+}
+
+.auth-input-password {
+  padding-right: 36px !important;
+}
+
+.auth-eye-btn {
+  position: absolute;
+  right: 8px;
+  background: transparent;
+  border: none;
+  color: var(--fg-subtle);
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  padding: 4px;
+}
+
+.auth-eye-btn:hover {
+  color: var(--fg-default);
+}
+
+.auth-demo-box {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 12px;
+  background: var(--canvas-inset);
+  border: 1px solid var(--border-muted);
+  border-radius: var(--radius-md);
+}
+
+.auth-demo-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.auth-demo-meta strong {
+  font-size: 12px;
+  color: var(--fg-default);
+}
+
+.auth-demo-meta span {
+  font-size: 11.5px;
+  font-family: var(--font-mono);
+  color: var(--fg-subtle);
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.auth-offline-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  border: 1px dashed var(--border-default);
+  background: transparent;
+  color: var(--fg-subtle);
+  border-radius: var(--radius-md);
+  padding: 8px 12px;
+  font-size: 12px;
+  cursor: pointer;
+  transition: color 0.15s ease, border-color 0.15s ease;
+}
+
+.auth-offline-btn:hover {
+  color: var(--fg-default);
+  border-color: var(--border-active);
+}
+
+.user-session-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 3px 6px 3px 10px;
+  border-radius: var(--radius-md);
+  background: var(--canvas-inset);
+  border: 1px solid var(--border-default);
+}
+
+.user-session-name {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--fg-muted);
+  max-width: 130px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

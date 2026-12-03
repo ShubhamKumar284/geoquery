@@ -13,6 +13,7 @@ import {
   FileText,
   FileUp,
   Layers,
+  LogOut,
   MapPin,
   PanelLeftClose,
   PanelLeftOpen,
@@ -32,13 +33,14 @@ import {
 } from "lucide-react";
 import { Circle, CircleMarker, GeoJSON, MapContainer, Marker, Popup, TileLayer, Tooltip, useMap, useMapEvents } from "react-leaflet";
 import L from "leaflet";
-import { analyze, askChat } from "./api";
+import { AuthError, analyze, askChat, fetchCurrentUser } from "./api";
+import AuthScreen from "./components/AuthScreen";
 import DetectionDetails, { statusLabel } from "./components/DetectionDetails";
 import DetectionFilters from "./components/DetectionFilters";
 import EvidenceMatrix from "./components/EvidenceMatrix";
 import MapToolbar from "./components/MapToolbar";
 import { parseDetectionFile } from "./importers";
-import { clearCase, defaultFilters, downloadCase, loadCase, saveCase } from "./storage";
+import { clearAuth, clearCase, defaultFilters, downloadCase, loadAuth, loadCase, saveAuth, saveCase } from "./storage";
 
 const DEFAULT_QUERY = "Compare the Jan and Aug satellite images and find new construction within 1 km of the school.";
 const DEFAULT_INVESTIGATION = "Riverside School Buffer Investigation";
@@ -604,6 +606,8 @@ function ReportPreview({
 }
 
 export default function App() {
+  const [authSession, setAuthSession] = useState(() => loadAuth());
+  const [authNotice, setAuthNotice] = useState("");
   const [savedCase, setSavedCase] = useState(() => loadCase());
   const [query, setQuery] = useState("");
   const [radius, setRadius] = useState(1000);
@@ -651,6 +655,41 @@ export default function App() {
     return () => clearInterval(interval);
   }, []);
 
+  useEffect(() => {
+    if (!authSession || authSession.offline || !authSession.token) return;
+    let cancelled = false;
+    fetchCurrentUser(authSession.token)
+      .then((res) => {
+        if (!cancelled && res?.user) {
+          const nextAuth = { ...authSession, user: res.user };
+          saveAuth(nextAuth);
+          setAuthSession(nextAuth);
+        }
+      })
+      .catch((error) => {
+        if (!cancelled && error instanceof AuthError) {
+          clearAuth();
+          setAuthSession(null);
+          setAuthNotice(error.message);
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [authSession?.token, authSession?.offline]);
+
+  function handleAuthenticated(session) {
+    saveAuth(session);
+    setAuthSession(session);
+    setAuthNotice("");
+  }
+
+  function handleSignOut(notice = "") {
+    clearAuth();
+    setAuthSession(null);
+    setAuthNotice(notice);
+  }
+
   const selectedDetection = detections.find((item) => item.id === selectedDetectionId) ?? null;
 
   function addTimelineEvent(kind, title, detail) {
@@ -679,6 +718,10 @@ export default function App() {
       setResult({ ...next, detections: preserveCaseDetections ? detections : normalized });
       setMessages([{ role: "satquery", text: next.answer }]);
       addTimelineEvent("analysis", "Analysis Run Complete", `${cleanQuery} (${nextRadius} m buffer)`);
+    } catch (error) {
+      if (error instanceof AuthError) {
+        handleSignOut(error.message);
+      }
     } finally {
       setLoading(false);
       setReadyToSave(true);
@@ -690,8 +733,14 @@ export default function App() {
     if (!textToSend) return;
     setMessages((items) => [...items, { role: "analyst", text: textToSend }]);
     if (!customPrompt) setChatInput("");
-    const response = await askChat(textToSend, radius);
-    setMessages((items) => [...items, { role: "satquery", text: response.answer }]);
+    try {
+      const response = await askChat(textToSend, radius);
+      setMessages((items) => [...items, { role: "satquery", text: response.answer }]);
+    } catch (error) {
+      if (error instanceof AuthError) {
+        handleSignOut(error.message);
+      }
+    }
   }
 
   async function handleDetectionFile(file) {
@@ -787,6 +836,10 @@ export default function App() {
       setMessages([{ role: "satquery", text: `Restored saved case with ${normalized.length} detections.` }]);
       setReadyToSave(true);
       setSaveStatus(`Restored ${normalized.length} detections`);
+    } catch (error) {
+      if (error instanceof AuthError) {
+        handleSignOut(error.message);
+      }
     } finally {
       setLoading(false);
     }
@@ -827,6 +880,10 @@ export default function App() {
       ]);
       setReadyToSave(true);
       setSaveStatus("Demo case active");
+    } catch (error) {
+      if (error instanceof AuthError) {
+        handleSignOut(error.message);
+      }
     } finally {
       setLoading(false);
     }
@@ -908,6 +965,10 @@ export default function App() {
     if (bounds.isValid()) {
       mapRef.current.fitBounds(bounds.pad(0.18), { animate: true });
     }
+  }
+
+  if (!authSession) {
+    return <AuthScreen initialNotice={authNotice} onAuthenticated={handleAuthenticated} />;
   }
 
   return (
@@ -1015,6 +1076,20 @@ export default function App() {
             <Play size={13} />
             <span>Demo Mode</span>
           </button>
+
+          <div className="user-session-pill" title={`${authSession.user.email} (${authSession.user.role})`}>
+            <span className="user-session-name">{authSession.user.name}</span>
+            <button
+              type="button"
+              className="btn-ghost-sm"
+              onClick={() => handleSignOut("")}
+              title="Sign out"
+              aria-label="Sign out"
+            >
+              <LogOut size={13} />
+              <span>Sign Out</span>
+            </button>
+          </div>
         </div>
       </header>
 

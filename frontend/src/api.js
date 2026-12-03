@@ -1,31 +1,92 @@
 import { fallbackAnalysis, fallbackReport } from "./fallback";
+import { loadAuth } from "./storage";
 
 const API_BASE = (import.meta.env.VITE_API_BASE_URL || "").replace(/\/+$/, "");
 
-async function postJson(path, payload) {
-  const response = await fetch(`${API_BASE}${path}`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(payload)
-  });
-  if (!response.ok) {
-    throw new Error(`${path} failed with ${response.status}`);
+export class AuthError extends Error {
+  constructor(message = "Authentication required") {
+    super(message);
+    this.name = "AuthError";
   }
-  return response.json();
+}
+
+function authHeaders(explicitToken) {
+  const token = explicitToken ?? loadAuth()?.token;
+  return token ? { Authorization: `Bearer ${token}` } : {};
+}
+
+async function requestJson(path, { method = "GET", payload, token } = {}) {
+  const response = await fetch(`${API_BASE}${path}`, {
+    method,
+    headers: {
+      ...(payload !== undefined ? { "Content-Type": "application/json" } : {}),
+      ...authHeaders(token)
+    },
+    ...(payload !== undefined ? { body: JSON.stringify(payload) } : {})
+  });
+
+  let data = null;
+  try {
+    data = await response.json();
+  } catch {
+    data = null;
+  }
+
+  if (response.status === 401) {
+    throw new AuthError(data?.detail || "Session expired. Please sign in again.");
+  }
+
+  if (!response.ok) {
+    throw new Error(data?.detail || `${path} failed with ${response.status}`);
+  }
+
+  return data;
+}
+
+export async function loginUser(email, password) {
+  return requestJson("/api/auth/login", {
+    method: "POST",
+    payload: { email, password },
+    token: ""
+  });
+}
+
+export async function registerUser(name, email, password) {
+  return requestJson("/api/auth/register", {
+    method: "POST",
+    payload: { name, email, password },
+    token: ""
+  });
+}
+
+export async function fetchCurrentUser(token) {
+  return requestJson("/api/auth/me", { method: "GET", token });
 }
 
 export async function analyze(query, radius_m) {
+  if (loadAuth()?.offline) {
+    return fallbackAnalysis(query, radius_m);
+  }
   try {
-    return await postJson("/api/analyze", { query, radius_m });
-  } catch {
+    return await requestJson("/api/analyze", { method: "POST", payload: { query, radius_m } });
+  } catch (error) {
+    if (error instanceof AuthError) throw error;
     return fallbackAnalysis(query, radius_m);
   }
 }
 
 export async function askChat(message, radius_m) {
+  if (loadAuth()?.offline) {
+    const report = fallbackReport("offline fallback", radius_m);
+    return {
+      answer: `Offline demo mode. Dataset shows ${report.key_metrics.inside_buffer} detections inside ${radius_m} m.`,
+      sources: ["frontend fallback dataset"]
+    };
+  }
   try {
-    return await postJson("/api/chat", { message, radius_m });
-  } catch {
+    return await requestJson("/api/chat", { method: "POST", payload: { message, radius_m } });
+  } catch (error) {
+    if (error instanceof AuthError) throw error;
     const report = fallbackReport("offline fallback", radius_m);
     return {
       answer: `Backend offline. Fallback data shows ${report.key_metrics.inside_buffer} detections inside ${radius_m} m.`,
@@ -35,9 +96,13 @@ export async function askChat(message, radius_m) {
 }
 
 export async function getReport(query, radius_m) {
+  if (loadAuth()?.offline) {
+    return fallbackReport(query, radius_m);
+  }
   try {
-    return await postJson("/api/report", { query, radius_m });
-  } catch {
+    return await requestJson("/api/report", { method: "POST", payload: { query, radius_m } });
+  } catch (error) {
+    if (error instanceof AuthError) throw error;
     return fallbackReport(query, radius_m);
   }
 }
