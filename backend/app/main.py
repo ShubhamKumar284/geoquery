@@ -8,9 +8,9 @@ from fastapi import Depends, FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from .analysis import make_chat_response, make_report, parse_query, run_analysis
-from .auth import authenticate_user, get_current_user, init_auth_db, register_user
+from .auth import authenticate_google, authenticate_user, get_auth_config, get_current_user, init_auth_db, register_user
 from .demo_data import DETECTIONS, SCHOOL, buffer_polygon, demo_payload, detection_features, layer_catalog
-from .schemas import AnalyzeRequest, BufferRequest, ChatRequest, LoginRequest, QueryRequest, RegisterRequest, ReportRequest
+from .schemas import AnalyzeRequest, BufferRequest, ChatRequest, GoogleAuthRequest, LoginRequest, QueryRequest, RegisterRequest, ReportRequest
 
 DEFAULT_CORS_ORIGINS = [
     "http://127.0.0.1:5173",
@@ -57,6 +57,11 @@ def health() -> dict[str, str]:
     return {"status": "ok", "service": "satquery-api"}
 
 
+@app.get("/api/auth/config")
+def auth_config() -> dict[str, Any]:
+    return get_auth_config()
+
+
 @app.post("/api/auth/register")
 def auth_register(request: RegisterRequest) -> dict[str, Any]:
     return register_user(request.name, request.email, request.password)
@@ -65,6 +70,11 @@ def auth_register(request: RegisterRequest) -> dict[str, Any]:
 @app.post("/api/auth/login")
 def auth_login(request: LoginRequest) -> dict[str, Any]:
     return authenticate_user(request.email, request.password)
+
+
+@app.post("/api/auth/google")
+def auth_google(request: GoogleAuthRequest) -> dict[str, Any]:
+    return authenticate_google(request.credential)
 
 
 @app.get("/api/auth/me")

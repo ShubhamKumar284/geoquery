@@ -2285,64 +2285,72 @@ a:focus-visible {
   color: var(--fg-default);
 }
 
-.auth-demo-box {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 10px 12px;
-  background: var(--canvas-inset);
-  border: 1px solid var(--border-muted);
-  border-radius: var(--radius-md);
-}
-
-.auth-demo-meta {
+.auth-google-section {
   display: flex;
   flex-direction: column;
-  gap: 2px;
-  min-width: 0;
-}
-
-.auth-demo-meta strong {
-  font-size: 12px;
-  color: var(--fg-default);
-}
-
-.auth-demo-meta span {
-  font-size: 11.5px;
-  font-family: var(--font-mono);
-  color: var(--fg-subtle);
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.auth-offline-btn {
-  display: inline-flex;
   align-items: center;
-  justify-content: center;
-  gap: 6px;
-  border: 1px dashed var(--border-default);
-  background: transparent;
-  color: var(--fg-subtle);
-  border-radius: var(--radius-md);
-  padding: 8px 12px;
-  font-size: 12px;
-  cursor: pointer;
-  transition: color 0.15s ease, border-color 0.15s ease;
+  gap: 8px;
 }
 
-.auth-offline-btn:hover {
-  color: var(--fg-default);
-  border-color: var(--border-active);
+.auth-google-slot {
+  width: 100%;
+  display: flex;
+  justify-content: center;
+  min-height: 40px;
+}
+
+.auth-google-hint {
+  width: 100%;
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: var(--radius-md);
+  background: var(--canvas-inset);
+  border: 1px dashed var(--border-default);
+  color: var(--fg-subtle);
+  font-size: 12px;
+  text-align: center;
+  line-height: 1.45;
+}
+
+.auth-google-hint code {
+  color: var(--fg-muted);
+  font-family: var(--font-mono);
+  font-size: 11px;
+}
+
+.auth-divider {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--fg-subtle);
+  font-size: 11.5px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.auth-divider::before,
+.auth-divider::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: var(--border-muted);
 }
 
 .user-session-pill {
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  padding: 3px 6px 3px 10px;
+  padding: 3px 6px 3px 8px;
   border-radius: var(--radius-md);
   background: var(--canvas-inset);
+  border: 1px solid var(--border-default);
+}
+
+.user-avatar {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  object-fit: cover;
   border: 1px solid var(--border-default);
 }
 

@@ -12,3 +12,5 @@ services:
         value: ""
       - key: AUTH_SECRET
         generateValue: true
+      - key: GOOGLE_CLIENT_ID
+        sync: false

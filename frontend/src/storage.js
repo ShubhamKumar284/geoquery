@@ -60,7 +60,7 @@ export function loadAuth() {
   try {
     const parsed = JSON.parse(raw);
     if (!parsed || typeof parsed !== "object" || !parsed.user) return null;
-    if (!parsed.offline && typeof parsed.token !== "string") return null;
+    if (typeof parsed.token !== "string" || !parsed.token) return null;
     return parsed;
   } catch {
     return null;

@@ -36,11 +36,21 @@ async function requestJson(path, { method = "GET", payload, token } = {}) {
     throw new AuthError(data?.detail || "Session expired. Please sign in again.");
   }
 
+  if (response.status === 404 && path.startsWith("/api/auth")) {
+    throw new Error(
+      "Auth endpoint not found (404). Make sure Render has redeployed the latest backend and VITE_API_BASE_URL on Vercel points to your Render URL."
+    );
+  }
+
   if (!response.ok) {
     throw new Error(data?.detail || `${path} failed with ${response.status}`);
   }
 
   return data;
+}
+
+export async function fetchAuthConfig() {
+  return requestJson("/api/auth/config", { method: "GET", token: "" });
 }
 
 export async function loginUser(email, password) {
@@ -59,14 +69,19 @@ export async function registerUser(name, email, password) {
   });
 }
 
+export async function googleSignIn(credential) {
+  return requestJson("/api/auth/google", {
+    method: "POST",
+    payload: { credential },
+    token: ""
+  });
+}
+
 export async function fetchCurrentUser(token) {
   return requestJson("/api/auth/me", { method: "GET", token });
 }
 
 export async function analyze(query, radius_m) {
-  if (loadAuth()?.offline) {
-    return fallbackAnalysis(query, radius_m);
-  }
   try {
     return await requestJson("/api/analyze", { method: "POST", payload: { query, radius_m } });
   } catch (error) {
@@ -76,13 +91,6 @@ export async function analyze(query, radius_m) {
 }
 
 export async function askChat(message, radius_m) {
-  if (loadAuth()?.offline) {
-    const report = fallbackReport("offline fallback", radius_m);
-    return {
-      answer: `Offline demo mode. Dataset shows ${report.key_metrics.inside_buffer} detections inside ${radius_m} m.`,
-      sources: ["frontend fallback dataset"]
-    };
-  }
   try {
     return await requestJson("/api/chat", { method: "POST", payload: { message, radius_m } });
   } catch (error) {
@@ -96,9 +104,6 @@ export async function askChat(message, radius_m) {
 }
 
 export async function getReport(query, radius_m) {
-  if (loadAuth()?.offline) {
-    return fallbackReport(query, radius_m);
-  }
   try {
     return await requestJson("/api/report", { method: "POST", payload: { query, radius_m } });
   } catch (error) {

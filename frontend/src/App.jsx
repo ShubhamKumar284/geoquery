@@ -80,14 +80,6 @@ const analysisProgressSteps = [
   "Compiling confidence metrics"
 ];
 
-const demoNotes = [
-  "Roof signature is clearly visible in August acquisition. Verified against municipal permits.",
-  "Inside 500 m school security buffer with high confidence. Field confirmation recommended.",
-  "New structural expansion adjacent to campus utility perimeter.",
-  "Rejected: geometry overlaps existing paved municipal parking lot.",
-  "Rejected: transient surface variation after review against baseline imagery."
-];
-
 const schoolIcon = L.divIcon({
   className: "school-anchor-marker",
   html: `<div class="school-marker-pin"><span class="school-marker-dot"></span></div>`,
@@ -186,21 +178,6 @@ function createTimelineEvent(kind, title, detail) {
     detail,
     createdAt: new Date().toISOString()
   };
-}
-
-function shapeDemoDetections(items) {
-  return items.map((item, index) => {
-    if (index < 3) {
-      return { ...item, status: "verified", note: demoNotes[index], updatedAt: new Date().toISOString() };
-    }
-    if (index < 5) {
-      return { ...item, status: "rejected", note: demoNotes[index], updatedAt: new Date().toISOString() };
-    }
-    if (index < 10) {
-      return { ...item, status: "under_review", note: "Queued for analyst validation.", updatedAt: new Date().toISOString() };
-    }
-    return { ...item, status: "new", note: "", updatedAt: new Date().toISOString() };
-  });
 }
 
 function FitMap({ detections, result }) {
@@ -656,7 +633,7 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-    if (!authSession || authSession.offline || !authSession.token) return;
+    if (!authSession || !authSession.token) return;
     let cancelled = false;
     fetchCurrentUser(authSession.token)
       .then((res) => {
@@ -676,7 +653,7 @@ export default function App() {
     return () => {
       cancelled = true;
     };
-  }, [authSession?.token, authSession?.offline]);
+  }, [authSession?.token]);
 
   function handleAuthenticated(session) {
     saveAuth(session);
@@ -845,51 +822,7 @@ export default function App() {
     }
   }
 
-  async function loadDemoMode() {
-    const demoQuery = suggestedQueries[0].query;
-    const demoRadius = 500;
-    setLoading(true);
-    setAnalysisStepIndex(0);
-    setInvestigationName("Judge Demo: Riverside Construction Review");
-    setQuery(demoQuery);
-    setRadius(demoRadius);
-    setFilters({ ...defaultFilters, minConfidence: 0.78, maxDistanceM: 500, showRejected: false });
-    try {
-      const analysisRequest = analyze(demoQuery, demoRadius);
-      for (let index = 0; index < analysisProgressSteps.length; index += 1) {
-        setAnalysisStepIndex(index);
-        await wait(180);
-      }
-      const next = await analysisRequest;
-      const demoDetections = shapeDemoDetections(next.detections.map(normalizeDetection));
-      const demoTimeline = [
-        createTimelineEvent("report", "Report Prepared", "Printable case report is ready for judge inspection"),
-        createTimelineEvent("review", "Analyst Review Completed", "3 verified, 2 rejected, remaining detections queued"),
-        createTimelineEvent("analysis", "Analysis Run", `${demoQuery} (${demoRadius} m buffer)`)
-      ];
-      setDetections(demoDetections);
-      setTimeline(demoTimeline);
-      setCaseCreatedAt(new Date().toISOString());
-      setSelectedDetectionId(demoDetections[0]?.id ?? null);
-      setResult({ ...next, detections: demoDetections });
-      setMessages([
-        {
-          role: "satquery",
-          text: "Demo investigation loaded with 37 candidate detections, verified encroachment buffer tags, and report-ready metrics."
-        }
-      ]);
-      setReadyToSave(true);
-      setSaveStatus("Demo case active");
-    } catch (error) {
-      if (error instanceof AuthError) {
-        handleSignOut(error.message);
-      }
-    } finally {
-      setLoading(false);
-    }
-  }
-
-  function resetDemo() {
+  function resetSession() {
     clearCase();
     setSavedCase(null);
     setQuery("");
@@ -1066,18 +999,15 @@ export default function App() {
             <span>AI Copilot</span>
           </button>
 
-          <button
-            type="button"
-            className="btn btn-primary-sm"
-            onClick={loadDemoMode}
-            disabled={loading}
-            title="Load Judge Demonstration Scenario"
-          >
-            <Play size={13} />
-            <span>Demo Mode</span>
-          </button>
-
           <div className="user-session-pill" title={`${authSession.user.email} (${authSession.user.role})`}>
+            {authSession.user.avatar_url && (
+              <img
+                src={authSession.user.avatar_url}
+                alt={authSession.user.name}
+                className="user-avatar"
+                referrerPolicy="no-referrer"
+              />
+            )}
             <span className="user-session-name">{authSession.user.name}</span>
             <button
               type="button"
@@ -1312,7 +1242,7 @@ export default function App() {
               <button
                 type="button"
                 className="btn btn-ghost-sm danger"
-                onClick={resetDemo}
+                onClick={resetSession}
                 title="Reset session state"
               >
                 <RotateCcw size={13} />
@@ -1595,12 +1525,8 @@ export default function App() {
                   </div>
                 </div>
 
-                <div className="welcome-actions">
-                  <button type="button" className="btn btn-primary" onClick={loadDemoMode}>
-                    <Play size={14} />
-                    <span>Launch Demonstration Case</span>
-                  </button>
-                  {savedCase && (
+                {savedCase && (
+                  <div className="welcome-actions">
                     <button
                       type="button"
                       className="btn btn-secondary"
@@ -1609,8 +1535,8 @@ export default function App() {
                       <ArchiveRestore size={14} />
                       <span>Restore Previous Session</span>
                     </button>
-                  )}
-                </div>
+                  </div>
+                )}
               </div>
             </div>
           )}

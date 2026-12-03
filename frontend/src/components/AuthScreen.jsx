@@ -1,32 +1,110 @@
-import { useState } from "react";
-import { AlertCircle, Eye, EyeOff, Lock, Mail, Radar, ShieldCheck, User, WifiOff } from "lucide-react";
-import { loginUser, registerUser } from "../api";
+import { useEffect, useRef, useState } from "react";
+import { AlertCircle, Eye, EyeOff, Lock, Mail, Radar, ShieldCheck, User } from "lucide-react";
+import { fetchAuthConfig, googleSignIn, loginUser, registerUser } from "../api";
 
-const DEMO_EMAIL = "analyst@satquery.ai";
-const DEMO_PASSWORD = "SatQueryDemo!2026";
+const ENV_GOOGLE_CLIENT_ID = (import.meta.env.VITE_GOOGLE_CLIENT_ID || "").trim();
+
+function loadGoogleIdentityScript() {
+  if (typeof window === "undefined") return Promise.resolve(false);
+  if (window.google?.accounts?.id) return Promise.resolve(true);
+
+  return new Promise((resolve) => {
+    const existing = document.querySelector('script[src="https://accounts.google.com/gsi/client"]');
+    if (existing) {
+      existing.addEventListener("load", () => resolve(Boolean(window.google?.accounts?.id)), { once: true });
+      existing.addEventListener("error", () => resolve(false), { once: true });
+      return;
+    }
+    const script = document.createElement("script");
+    script.src = "https://accounts.google.com/gsi/client";
+    script.async = true;
+    script.defer = true;
+    script.onload = () => resolve(Boolean(window.google?.accounts?.id));
+    script.onerror = () => resolve(false);
+    document.head.appendChild(script);
+  });
+}
 
 export default function AuthScreen({ initialNotice = "", onAuthenticated }) {
   const [mode, setMode] = useState("login");
   const [name, setName] = useState("");
-  const [email, setEmail] = useState(DEMO_EMAIL);
+  const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState(initialNotice);
+  const [googleClientId, setGoogleClientId] = useState(ENV_GOOGLE_CLIENT_ID);
+  const [googleReady, setGoogleReady] = useState(false);
+
+  const googleButtonRef = useRef(null);
+  const onAuthRef = useRef(onAuthenticated);
+  onAuthRef.current = onAuthenticated;
+
+  useEffect(() => {
+    if (ENV_GOOGLE_CLIENT_ID) return;
+    let cancelled = false;
+    fetchAuthConfig()
+      .then((cfg) => {
+        if (!cancelled && cfg?.google_client_id) {
+          setGoogleClientId(cfg.google_client_id);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!googleClientId || !googleButtonRef.current) return;
+    let cancelled = false;
+
+    loadGoogleIdentityScript().then((loaded) => {
+      if (cancelled || !loaded || !googleButtonRef.current || !window.google?.accounts?.id) {
+        return;
+      }
+
+      window.google.accounts.id.initialize({
+        client_id: googleClientId,
+        callback: async (response) => {
+          if (!response?.credential) {
+            setError("Google Sign-In did not return a credential.");
+            return;
+          }
+          setError("");
+          setSubmitting(true);
+          try {
+            const authRes = await googleSignIn(response.credential);
+            onAuthRef.current({
+              token: authRes.access_token,
+              user: authRes.user
+            });
+          } catch (err) {
+            setError(err?.message || "Google sign-in failed.");
+          } finally {
+            setSubmitting(false);
+          }
+        }
+      });
+
+      googleButtonRef.current.innerHTML = "";
+      window.google.accounts.id.renderButton(googleButtonRef.current, {
+        theme: "filled_black",
+        size: "large",
+        shape: "rectangular",
+        text: "continue_with",
+        width: 372
+      });
+      setGoogleReady(true);
+    });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [googleClientId]);
 
   function switchMode(nextMode) {
     setMode(nextMode);
-    setError("");
-    if (nextMode === "register" && email === DEMO_EMAIL) {
-      setEmail("");
-      setPassword("");
-    }
-  }
-
-  function fillDemoCredentials() {
-    setMode("login");
-    setEmail(DEMO_EMAIL);
-    setPassword(DEMO_PASSWORD);
     setError("");
   }
 
@@ -41,32 +119,18 @@ export default function AuthScreen({ initialNotice = "", onAuthenticated }) {
           : await registerUser(name, email, password);
       onAuthenticated({
         token: response.access_token,
-        user: response.user,
-        offline: false
+        user: response.user
       });
     } catch (err) {
       const message = err?.message || "Unable to sign in";
       if (message === "Failed to fetch") {
-        setError("Cannot reach backend API. Wait ~30s if Render is waking up, or use Offline Demo Mode below.");
+        setError("Cannot reach backend API. Verify Render is running and VITE_API_BASE_URL is configured.");
       } else {
         setError(message);
       }
     } finally {
       setSubmitting(false);
     }
-  }
-
-  function enterOfflineDemo() {
-    onAuthenticated({
-      token: "",
-      offline: true,
-      user: {
-        id: 0,
-        name: "Offline Demo Analyst",
-        email: DEMO_EMAIL,
-        role: "Local Fallback Session"
-      }
-    });
   }
 
   return (
@@ -110,6 +174,24 @@ export default function AuthScreen({ initialNotice = "", onAuthenticated }) {
           </div>
         )}
 
+        <div className="auth-google-section">
+          {googleClientId ? (
+            <>
+              <div ref={googleButtonRef} className="auth-google-slot" />
+              {!googleReady && <p className="auth-google-hint">Loading Google Sign-In...</p>}
+            </>
+          ) : (
+            <div className="auth-google-hint">
+              Google SSO pending configuration: set <code>GOOGLE_CLIENT_ID</code> on Render and{" "}
+              <code>VITE_GOOGLE_CLIENT_ID</code> on Vercel.
+            </div>
+          )}
+        </div>
+
+        <div className="auth-divider">
+          <span>or continue with email</span>
+        </div>
+
         <form className="auth-form" onSubmit={handleSubmit}>
           {mode === "register" && (
             <div className="form-group">
@@ -141,7 +223,7 @@ export default function AuthScreen({ initialNotice = "", onAuthenticated }) {
                 className="form-input auth-input"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                placeholder="analyst@satquery.ai"
+                placeholder="name@company.com"
                 required
                 autoComplete="email"
               />
@@ -187,23 +269,7 @@ export default function AuthScreen({ initialNotice = "", onAuthenticated }) {
             </span>
           </button>
         </form>
-
-        <div className="auth-demo-box">
-          <div className="auth-demo-meta">
-            <strong>Demo Analyst Credentials</strong>
-            <span>{DEMO_EMAIL} &bull; {DEMO_PASSWORD}</span>
-          </div>
-          <button type="button" className="btn btn-secondary-sm" onClick={fillDemoCredentials}>
-            Fill Demo
-          </button>
-        </div>
-
-        <button type="button" className="auth-offline-btn" onClick={enterOfflineDemo}>
-          <WifiOff size={13} />
-          <span>Continue in Offline Demo Mode (no backend required)</span>
-        </button>
       </div>
     </div>
   );
 }
-

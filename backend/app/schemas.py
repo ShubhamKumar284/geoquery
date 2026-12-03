@@ -51,5 +51,9 @@ class LoginRequest(BaseModel):
     password: str = Field(..., min_length=1, max_length=128)
 
 
+class GoogleAuthRequest(BaseModel):
+    credential: str = Field(..., min_length=20)
+
+
 class ApiResponse(BaseModel):
     data: dict[str, Any]
